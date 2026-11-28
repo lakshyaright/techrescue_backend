@@ -124,15 +124,22 @@ exports.getMe = async (req, res, next) => {
 exports.getUsers = async (req, res, next) => {
   try {
     const { role } = req.query;
-    let queryText = 'SELECT id, name, email, role, company, phone, location, title, rating, reviews_count, hourly_rate, experience_years, verified, is_available, completed_jobs_count, total_earnings, created_at FROM users';
+    let queryText = `
+      SELECT u.id, u.name, u.email, u.role, u.company, u.phone, u.location, u.title, u.bio,
+             u.rating, u.reviews_count, u.hourly_rate, u.experience_years, u.verified,
+             u.is_available, u.completed_jobs_count, u.total_earnings, u.created_at,
+             COALESCE(array_agg(s.skill) FILTER (WHERE s.skill IS NOT NULL), '{}') AS skills
+      FROM users u
+      LEFT JOIN user_skills s ON s.user_id = u.id
+    `;
     const params = [];
 
     if (role) {
       params.push(role);
-      queryText += ' WHERE role = $1';
+      queryText += ' WHERE u.role = $1';
     }
 
-    queryText += ' ORDER BY created_at DESC';
+    queryText += ' GROUP BY u.id ORDER BY u.created_at DESC';
 
     const result = await db.query(queryText, params);
     const users = result.rows.map(u => ({
@@ -144,7 +151,9 @@ exports.getUsers = async (req, res, next) => {
       phone: u.phone || '',
       location: u.location || '',
       title: u.title || '',
-      rating: parseFloat(u.rating || 5.0),
+      bio: u.bio || '',
+      skills: Array.isArray(u.skills) ? u.skills : [],
+      rating: parseFloat(u.rating || 0),
       reviewsCount: parseInt(u.reviews_count || 0),
       hourlyRate: parseFloat(u.hourly_rate || 0),
       experienceYears: parseInt(u.experience_years || 0),

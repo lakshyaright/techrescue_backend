@@ -4,6 +4,7 @@ const morgan = require('morgan');
 require('dotenv').config();
 
 const db = require('./src/config/db');
+const { ensureSchema } = require('./src/config/ensureSchema');
 const authRoutes = require('./src/routes/authRoutes');
 const queryRoutes = require('./src/routes/queryRoutes');
 const expertRoutes = require('./src/routes/expertRoutes');
@@ -21,7 +22,11 @@ app.set('trust proxy', 1);
 
 // Middleware
 app.use(cors({ origin: process.env.CORS_ORIGIN || '*' }));
-app.use(express.json());
+app.use(express.json({ limit: '6mb' }));
+app.use(async (req, res, next) => {
+  await ensureSchema();
+  next();
+});
 if (process.env.NODE_ENV !== 'production') {
   app.use(morgan('dev'));
 }

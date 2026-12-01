@@ -4,7 +4,7 @@ const { getAuditLogs, createAuditLog } = require('../controllers/auditController
 const { protect } = require('../middleware/auth');
 
 router.route('/')
-  .get(getAuditLogs)
+  .get(protect, getAuditLogs)
   .post(protect, createAuditLog);
 
 module.exports = router;

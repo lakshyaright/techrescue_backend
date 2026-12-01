@@ -1,12 +1,25 @@
 const db = require('../config/db');
 
-// @desc    Get all audit/activity logs
+// @desc    Get audit/activity logs (scoped strictly to client's own tickets for CLIENT role)
 // @route   GET /api/v1/audit-logs
 exports.getAuditLogs = async (req, res, next) => {
   try {
-    const result = await db.query(
-      'SELECT * FROM activity_logs ORDER BY created_at DESC LIMIT 100'
-    );
+    let result;
+    if (req.user && req.user.role === 'CLIENT') {
+      result = await db.query(
+        `SELECT a.*
+         FROM activity_logs a
+         INNER JOIN queries q ON a.query_id = q.id
+         WHERE q.client_id = $1
+         ORDER BY a.created_at DESC
+         LIMIT 200`,
+        [req.user.id]
+      );
+    } else {
+      result = await db.query(
+        'SELECT * FROM activity_logs ORDER BY created_at DESC LIMIT 200'
+      );
+    }
     res.status(200).json({ success: true, count: result.rows.length, data: result.rows });
   } catch (err) {
     next(err);

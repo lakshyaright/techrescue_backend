@@ -148,7 +148,8 @@ exports.getQueries = async (req, res, next) => {
           [ids]
         ),
         db.query(
-          `SELECT * FROM ticket_attachments
+          `SELECT id, query_id, file_name, file_size, file_type, uploaded_by, uploaded_by_name, created_at
+           FROM ticket_attachments
            WHERE query_id = ANY($1::varchar[])
            ORDER BY created_at DESC`,
           [ids]

@@ -87,9 +87,24 @@ CREATE TABLE IF NOT EXISTS users (
     is_available BOOLEAN DEFAULT true,
     completed_jobs_count INT DEFAULT 0,
     total_earnings NUMERIC(12, 2) DEFAULT 0,
+    industry VARCHAR(120),
+    company_size VARCHAR(60),
+    website VARCHAR(255),
+    gstin VARCHAR(64),
+    timezone VARCHAR(80),
+    primary_environment VARCHAR(120),
+    escalation_contact VARCHAR(255),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS industry VARCHAR(120);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS company_size VARCHAR(60);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS website VARCHAR(255);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS gstin VARCHAR(64);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS timezone VARCHAR(80);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS primary_environment VARCHAR(120);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS escalation_contact VARCHAR(255);
 
 CREATE TABLE IF NOT EXISTS user_skills (
     id SERIAL PRIMARY KEY,

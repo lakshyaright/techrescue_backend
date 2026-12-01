@@ -90,7 +90,12 @@ exports.login = async (req, res, next) => {
     res.status(200).json({
       success: true,
       token,
-      user
+      user: {
+        ...user,
+        companySize: user.company_size || '',
+        primaryEnvironment: user.primary_environment || '',
+        escalationContact: user.escalation_contact || ''
+      }
     });
   } catch (err) {
     next(err);
@@ -102,7 +107,10 @@ exports.login = async (req, res, next) => {
 exports.getMe = async (req, res, next) => {
   try {
     const result = await db.query(
-      'SELECT id, name, email, role, company, phone, location, title, rating, completed_jobs_count, total_earnings FROM users WHERE id = $1',
+      `SELECT id, name, email, role, company, phone, location, title, bio,
+              industry, company_size, website, gstin, timezone, primary_environment, escalation_contact,
+              rating, completed_jobs_count, total_earnings
+       FROM users WHERE id = $1`,
       [req.user.id]
     );
 
@@ -110,9 +118,92 @@ exports.getMe = async (req, res, next) => {
       return res.status(404).json({ success: false, error: 'User not found' });
     }
 
+    const u = result.rows[0];
     res.status(200).json({
       success: true,
-      user: result.rows[0]
+      user: {
+        ...u,
+        companySize: u.company_size || '',
+        primaryEnvironment: u.primary_environment || '',
+        escalationContact: u.escalation_contact || ''
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// @desc    Update authenticated user's profile & organization details
+// @route   PATCH /api/v1/auth/profile
+exports.updateProfile = async (req, res, next) => {
+  try {
+    const {
+      name,
+      company,
+      phone,
+      location,
+      title,
+      bio,
+      industry,
+      companySize,
+      website,
+      gstin,
+      timezone,
+      primaryEnvironment,
+      escalationContact
+    } = req.body;
+
+    const result = await db.query(
+      `UPDATE users
+       SET name = COALESCE(NULLIF($1, ''), name),
+           company = COALESCE($2, company),
+           phone = COALESCE($3, phone),
+           location = COALESCE($4, location),
+           title = COALESCE($5, title),
+           bio = COALESCE($6, bio),
+           industry = COALESCE($7, industry),
+           company_size = COALESCE($8, company_size),
+           website = COALESCE($9, website),
+           gstin = COALESCE($10, gstin),
+           timezone = COALESCE($11, timezone),
+           primary_environment = COALESCE($12, primary_environment),
+           escalation_contact = COALESCE($13, escalation_contact),
+           updated_at = NOW()
+       WHERE id = $14
+       RETURNING id, name, email, role, company, phone, location, title, bio,
+                 industry, company_size, website, gstin, timezone, primary_environment, escalation_contact,
+                 rating, completed_jobs_count, total_earnings`,
+      [
+        name !== undefined ? String(name).trim() : null,
+        company !== undefined ? String(company).trim() : null,
+        phone !== undefined ? String(phone).trim() : null,
+        location !== undefined ? String(location).trim() : null,
+        title !== undefined ? String(title).trim() : null,
+        bio !== undefined ? String(bio).trim() : null,
+        industry !== undefined ? String(industry).trim() : null,
+        companySize !== undefined ? String(companySize).trim() : null,
+        website !== undefined ? String(website).trim() : null,
+        gstin !== undefined ? String(gstin).trim() : null,
+        timezone !== undefined ? String(timezone).trim() : null,
+        primaryEnvironment !== undefined ? String(primaryEnvironment).trim() : null,
+        escalationContact !== undefined ? String(escalationContact).trim() : null,
+        req.user.id
+      ]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ success: false, error: 'User not found' });
+    }
+
+    const u = result.rows[0];
+    res.status(200).json({
+      success: true,
+      user: {
+        ...u,
+        companySize: u.company_size || '',
+        primaryEnvironment: u.primary_environment || '',
+        escalationContact: u.escalation_contact || ''
+      }
     });
   } catch (err) {
     next(err);

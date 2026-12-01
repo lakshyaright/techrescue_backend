@@ -1,11 +1,12 @@
 const db = require('./db');
 
+let schemaReady = false;
 let schemaReadyPromise = null;
 
 /**
  * Idempotently upgrades existing PostgreSQL databases with new columns & tables
- * required for ticket locations, attachments, conversation read receipts/internal notes,
- * resolver tracking, and issue reports.
+ * required for ticket locations, attachments, conversation metadata, reports,
+ * and extended organization profile fields.
  */
 async function runSchemaUpgrade() {
   const statements = [
@@ -21,6 +22,13 @@ async function runSchemaUpgrade() {
     `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS is_read BOOLEAN DEFAULT false;`,
     `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS read_at TIMESTAMP WITH TIME ZONE;`,
     `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS attachment_url TEXT;`,
+    `ALTER TABLE users ADD COLUMN IF NOT EXISTS industry VARCHAR(120);`,
+    `ALTER TABLE users ADD COLUMN IF NOT EXISTS company_size VARCHAR(60);`,
+    `ALTER TABLE users ADD COLUMN IF NOT EXISTS website VARCHAR(255);`,
+    `ALTER TABLE users ADD COLUMN IF NOT EXISTS gstin VARCHAR(64);`,
+    `ALTER TABLE users ADD COLUMN IF NOT EXISTS timezone VARCHAR(80);`,
+    `ALTER TABLE users ADD COLUMN IF NOT EXISTS primary_environment VARCHAR(120);`,
+    `ALTER TABLE users ADD COLUMN IF NOT EXISTS escalation_contact VARCHAR(255);`,
     `CREATE TABLE IF NOT EXISTS ticket_attachments (
       id VARCHAR(64) PRIMARY KEY,
       query_id VARCHAR(64) NOT NULL REFERENCES queries(id) ON DELETE CASCADE,
@@ -48,13 +56,18 @@ async function runSchemaUpgrade() {
     try {
       await db.query(sql);
     } catch (err) {
-      // Log and continue so a single non-fatal DDL warning does not halt requests
       console.warn('[ensureSchema] Non-fatal DDL notice:', err.message);
     }
   }
+  schemaReady = true;
+}
+
+function isSchemaReady() {
+  return schemaReady;
 }
 
 function ensureSchema() {
+  if (schemaReady) return Promise.resolve();
   if (!schemaReadyPromise) {
     schemaReadyPromise = runSchemaUpgrade().catch((err) => {
       console.warn('[ensureSchema] Schema check deferred:', err.message);
@@ -64,4 +77,4 @@ function ensureSchema() {
   return schemaReadyPromise;
 }
 
-module.exports = { ensureSchema };
+module.exports = { ensureSchema, isSchemaReady };

@@ -15,6 +15,16 @@ async function runSchemaUpgrade() {
     EXCEPTION
       WHEN duplicate_object THEN null;
     END $$;`,
+    `DO $$ BEGIN
+      ALTER TYPE ticket_status ADD VALUE IF NOT EXISTS 'ON_HOLD';
+    EXCEPTION
+      WHEN duplicate_object THEN null;
+    END $$;`,
+    `DO $$ BEGIN
+      ALTER TYPE ticket_status ADD VALUE IF NOT EXISTS 'UNDER_OBSERVATION';
+    EXCEPTION
+      WHEN duplicate_object THEN null;
+    END $$;`,
     `ALTER TABLE queries ADD COLUMN IF NOT EXISTS location VARCHAR(255);`,
     `ALTER TABLE queries ADD COLUMN IF NOT EXISTS resolved_by VARCHAR(64) REFERENCES users(id) ON DELETE SET NULL;`,
     `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS is_internal_note BOOLEAN DEFAULT false;`,

@@ -5,6 +5,8 @@ const VALID_STATUSES = [
   'OPEN',
   'ASSIGNED',
   'IN_PROGRESS',
+  'ON_HOLD',
+  'UNDER_OBSERVATION',
   'TRAVELING',
   'ON_SITE',
   'WAITING_FOR_CLIENT',
@@ -13,6 +15,21 @@ const VALID_STATUSES = [
   'CLOSED',
   'CANCELLED'
 ];
+
+const STATUS_LABELS = {
+  OPEN: 'Open',
+  ASSIGNED: 'Assigned',
+  IN_PROGRESS: 'WIP (In Progress)',
+  ON_HOLD: 'On Hold',
+  UNDER_OBSERVATION: 'Under Observation',
+  TRAVELING: 'En Route',
+  ON_SITE: 'On-Site',
+  WAITING_FOR_CLIENT: 'Pending for Client Confirmation',
+  RESOLVED: 'Resolved',
+  CLIENT_CONFIRMED: 'Client Confirmed',
+  CLOSED: 'Closed',
+  CANCELLED: 'Cancelled'
+};
 
 const PRIORITY_TO_IMPACT_URGENCY = {
   LOW: { impact: 'LOW', urgency: 'LOW', slaHours: 24 },
@@ -796,23 +813,37 @@ exports.updateStatus = async (req, res, next) => {
           'UPDATE queries SET status = $1, assigned_engineer_id = $2, updated_at = NOW() WHERE id = $3 RETURNING *',
           [status, engineerId, req.params.id]
         )
+      : status === 'CANCELLED'
+      ? await db.query(
+          'UPDATE queries SET status = $1, closed_at = NOW(), updated_at = NOW() WHERE id = $2 RETURNING *',
+          [status, req.params.id]
+        )
       : await db.query(
           'UPDATE queries SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *',
           [status, req.params.id]
         );
+
+    const prevLabel = STATUS_LABELS[ticket.status] || ticket.status;
+    const nextLabel = STATUS_LABELS[status] || status;
+    const cleanNote = notes && String(notes).trim() ? String(notes).trim() : '';
+    const detailText = cleanNote
+      ? `${prevLabel} → ${nextLabel}. Remark: ${cleanNote}`
+      : `${prevLabel} → ${nextLabel}`;
 
     await logActivity(
       ticket.id,
       ticket.ticket_number,
       req.user,
       engineerId ? 'Ticket Assigned' : 'Status Changed',
-      notes || `${ticket.status} → ${status}`,
+      detailText,
       engineerId ? 'assignment' : 'status_change'
     );
     await postSystemMessage(
       ticket.id,
       req.user,
-      notes || `Status changed from ${ticket.status} to ${status}.`
+      cleanNote
+        ? `Status updated to ${nextLabel} by ${req.user.name || 'Specialist'}: ${cleanNote}`
+        : `Status updated from ${prevLabel} to ${nextLabel} by ${req.user.name || 'Specialist'}.`
     );
 
     res.status(200).json({ success: true, data: result.rows[0] });
@@ -871,6 +902,14 @@ exports.addWorkLog = async (req, res, next) => {
 exports.resolveQuery = async (req, res, next) => {
   try {
     const { resolutionSummary, preventiveMeasures } = req.body;
+    const cleanSummary = resolutionSummary ? String(resolutionSummary).trim() : '';
+    if (!cleanSummary) {
+      return res.status(400).json({
+        success: false,
+        error: 'Please enter a resolution remark before marking the ticket as Resolved.'
+      });
+    }
+
     const result = await db.query(
       `UPDATE queries 
        SET status = 'RESOLVED',
@@ -881,7 +920,7 @@ exports.resolveQuery = async (req, res, next) => {
            updated_at = NOW() 
        WHERE id = $4 
        RETURNING *`,
-      [resolutionSummary, preventiveMeasures || '', req.user.id, req.params.id]
+      [cleanSummary, preventiveMeasures ? String(preventiveMeasures).trim() : '', req.user.id, req.params.id]
     );
     if (result.rows.length === 0) return res.status(404).json({ success: false, error: 'Ticket not found' });
 
@@ -891,13 +930,13 @@ exports.resolveQuery = async (req, res, next) => {
       ticket.ticket_number,
       req.user,
       'Ticket Resolved',
-      `Resolved by ${req.user.name || 'Engineer'}: ${resolutionSummary}`,
+      `Resolved by ${req.user.name || 'Specialist'}: ${cleanSummary}`,
       'resolution'
     );
     await postSystemMessage(
       ticket.id,
       req.user,
-      `Ticket marked as Resolved by ${req.user.name || 'Engineer'}.`
+      `Ticket marked as Resolved by ${req.user.name || 'Specialist'}. Resolution Remark: ${cleanSummary}`
     );
 
     res.status(200).json({ success: true, data: ticket });

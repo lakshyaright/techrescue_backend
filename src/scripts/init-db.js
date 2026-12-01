@@ -42,8 +42,8 @@ END $$;
 
 DO $$ BEGIN
     CREATE TYPE ticket_status AS ENUM (
-        'OPEN', 'ASSIGNED', 'IN_PROGRESS', 'TRAVELING', 
-        'ON_SITE', 'WAITING_FOR_CLIENT', 'RESOLVED', 
+        'OPEN', 'ASSIGNED', 'IN_PROGRESS', 'ON_HOLD', 'UNDER_OBSERVATION',
+        'TRAVELING', 'ON_SITE', 'WAITING_FOR_CLIENT', 'RESOLVED', 
         'CLIENT_CONFIRMED', 'CLOSED', 'CANCELLED'
     );
 EXCEPTION
@@ -52,6 +52,18 @@ END $$;
 
 DO $$ BEGIN
     ALTER TYPE ticket_status ADD VALUE IF NOT EXISTS 'CANCELLED';
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
+    ALTER TYPE ticket_status ADD VALUE IF NOT EXISTS 'ON_HOLD';
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
+    ALTER TYPE ticket_status ADD VALUE IF NOT EXISTS 'UNDER_OBSERVATION';
 EXCEPTION
     WHEN duplicate_object THEN null;
 END $$;

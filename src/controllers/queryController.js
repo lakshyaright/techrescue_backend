@@ -83,10 +83,19 @@ exports.createQuery = async (req, res, next) => {
     let priority = 'MEDIUM';
     if (impact === 'ENTERPRISE' || urgency === 'EMERGENCY') priority = 'CRITICAL';
     else if (impact === 'HIGH' || urgency === 'HIGH') priority = 'HIGH';
+    else if (impact === 'LOW' && urgency === 'LOW') priority = 'LOW';
 
     // Compute SLA target
     const isServiceRequest = ticketType === 'SER' || requestType === 'SER';
-    const slaHours = isServiceRequest ? 24 : (priority === 'CRITICAL' ? 2 : priority === 'HIGH' ? 4 : 12);
+    const slaHours = isServiceRequest
+      ? 24
+      : priority === 'CRITICAL'
+      ? 2
+      : priority === 'HIGH'
+      ? 4
+      : priority === 'MEDIUM'
+      ? 12
+      : 24;
     const slaDeadline = new Date(Date.now() + slaHours * 3600000);
 
     const ticketId = `tkt-${Date.now()}`;
